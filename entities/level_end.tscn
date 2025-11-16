@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3 uid="uid://b212qbpkmphgo"]
+
+[ext_resource type="Script" uid="uid://lsuh2ek487bk" path="res://entities/level_end.gd" id="1_y82ty"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4bc8j"]
+size = Vector2(11, 76)
+
+[node name="LevelEnd" type="Area2D"]
+script = ExtResource("1_y82ty")
+
+[node name="Delimitar" type="CollisionShape2D" parent="."]
+position = Vector2(-2.5, -20)
+shape = SubResource("RectangleShape2D_4bc8j")
+debug_color = Color(1.01075e-06, 0.638978, 0.371195, 0.42)
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]

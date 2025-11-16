@@ -1,0 +1,594 @@
+[gd_scene load_steps=50 format=3 uid="uid://csipjsfgejj3v"]
+
+[ext_resource type="PackedScene" uid="uid://braugk5h2urvl" path="res://entities/progress_bar.tscn" id="2_b0kkn"]
+[ext_resource type="Texture2D" uid="uid://dmdh2n5b268n1" path="res://sprites/GooperComp.png" id="2_e4p34"]
+[ext_resource type="Texture2D" uid="uid://be2g2lhuntwte" path="res://sprites/GoopBar (1).png" id="3_e4p34"]
+
+[sub_resource type="GDScript" id="GDScript_b0kkn"]
+script/source = "extends CharacterBody2D
+
+# --- CONFIGURAÇÃO DE CENAS ---
+const SCENE_GAME_OVER = \"res://Scene/game_over.tscn\"
+const PLAYER_DAMAGE = 10 # Dano que o player recebe do inimigo (Ajustado no código do inimigo)
+
+# --- CONSTANTES DE MOVIMENTO ---
+const SPEED = 200.0
+const ACCEL_RATE = 15.0
+const FRICTION_RATE = 20.0
+const JUMP_VELOCITY = -350.0
+const DASH_FORCE = 900.0
+const DASH_DURATION = 0.12
+
+# --- GAME FEEL TIMERS ---
+const COYOTE_TIME = 0.1
+const JUMP_BUFFER_TIME = 0.1
+
+# --- ESTADOS E SINAIS ---
+signal health_changed()
+
+@export var health: int = 100:
+	set(value):
+		health = clamp(value, 0, 100)
+		health_changed.emit()
+		if health <= 0:
+			die()
+
+var is_attacking: bool = false
+var is_dead: bool = false
+var is_dashing: bool = false
+var can_dash: bool = true
+var dash_direction: Vector2 = Vector2.RIGHT
+var gravity: float
+var coyote_timer: float = 0.0
+var jump_buffer_timer: float = 0.0
+var contador_de_moeda: int = 0
+
+
+# --- NÓS ONREADY ---
+@onready var anim: AnimatedSprite2D = $AnimatedSprite2D
+@onready var dash_timer: Timer = $DashTimer
+@onready var attack_area: Area2D = $Hitbox # Area2D do ataque
+@onready var hitbox_left: CollisionShape2D = $Hitbox/Collision1
+@onready var hitbox_right: CollisionShape2D = $Hitbox/Collision2
+
+
+func _ready():
+	add_to_group(\"player\")
+	$Camera2D.make_current()
+	gravity = ProjectSettings.get_setting(\"physics/2d/default_gravity\")
+	dash_timer.wait_time = DASH_DURATION
+	dash_timer.one_shot = true	
+	
+	# Desabilita as colisões de ataque no início
+	hitbox_left.disabled = true
+	hitbox_right.disabled = true
+	
+	# Define a direção inicial do dash
+	dash_direction = Vector2.LEFT if anim.flip_h else Vector2.RIGHT
+	
+	
+	# CONEXÃO DO SINAL: ESSENCIAL PARA O DANO!
+	attack_area.body_entered.connect(_on_attack_area_body_entered)
+
+
+func _process(delta: float) -> void:
+	coyote_timer = max(0.0, coyote_timer - delta)
+	jump_buffer_timer = max(0.0, jump_buffer_timer - delta)
+	if Input.is_action_just_pressed(\"jump\"):
+		jump_buffer_timer = JUMP_BUFFER_TIME
+
+func _physics_process(delta: float) -> void:
+	if is_dead: return
+	
+	# Reseta o dash e o coyote time
+	if is_on_floor():
+		can_dash = true
+		coyote_timer = COYOTE_TIME
+		
+	if is_dashing:
+		velocity = dash_direction * DASH_FORCE
+		move_and_slide()
+		animations(0)
+		return
+		
+	if not is_on_floor(): velocity.y += gravity * delta
+	
+	var direction = Input.get_axis(\"left\", \"right\")
+	
+	if not is_attacking:
+		# --- MOVIMENTO ---
+		if direction:
+			var target_speed = direction * SPEED
+			velocity.x = lerp(velocity.x, target_speed, ACCEL_RATE * delta)
+			# Mantido: Altera flip_h com base na direção do movimento
+			anim.flip_h = direction > 0
+		else:
+			velocity.x = move_toward(velocity.x, 0, FRICTION_RATE * SPEED * delta)
+		
+		# --- SALTO ---
+		var can_coyote_jump = coyote_timer > 0.0
+		var has_jump_buffered = jump_buffer_timer > 0.0
+		if has_jump_buffered and (is_on_floor() or can_coyote_jump):
+			velocity.y = JUMP_VELOCITY
+			jump_buffer_timer = 0.0
+			coyote_timer = 0.0
+			
+		# --- INPUT DE AÇÃO ---
+		# Assume que \"attack\" é o botão do mouse ou uma tecla configurada
+		if Input.is_action_just_pressed(\"attack\"):
+			is_attacking = true
+			attack()
+		if Input.is_action_just_pressed(\"dash\") and can_dash:
+			start_dash(direction)
+	
+	if is_attacking:
+		# Paralisa ou reduz o movimento durante o ataque
+		velocity.x = move_toward(velocity.x, 0, SPEED)
+	
+	animations(direction)
+	move_and_slide()
+
+# --- FUNÇÕES DE COMBATE E MOVIMENTO ---
+
+func start_dash(current_input_direction: float) -> void:
+	if current_input_direction != 0:
+		dash_direction = Vector2(current_input_direction, 0).normalized()
+	else:
+		# Se não houver input, usa a direção atual do sprite
+		dash_direction = Vector2(-1, 0) if anim.flip_h else Vector2(1, 0)
+		
+	is_dashing = true
+	can_dash = false
+	if dash_direction.x != 0:
+		# Mantido: Atualiza o flip_h para refletir a direção do dash
+		anim.flip_h = dash_direction.x > 0
+		
+	anim.play(\"dash\")
+	dash_timer.start()
+
+func _on_dash_timer_timeout() -> void:
+	is_dashing = false
+	velocity.x = 0
+
+func attack() -> void:
+	# 1. HABILITA AMBAS AS COLISÕES PARA ATAQUE TOTAL (SOLICITADO)
+	hitbox_left.disabled = false
+	hitbox_right.disabled = false
+		
+	# 2. INICIA A ANIMAÇÃO DE ATAQUE
+	anim.play(\"attackt\")
+	
+# FUNÇÃO CHAMADA PELO SINAL body_entered DO NÓ $Hitbox (Attack_Area)
+func _on_attack_area_body_entered(body):
+	# O dano só é aplicado se:
+	# 1. O player estiver no estado de ataque (is_attacking == true)
+	# 2. O corpo (inimigo) tiver a função para receber o dano de ataque do player
+	
+	# Não há mais verificação de direção. Se o player estiver atacando, o hit é aplicado.
+	if is_attacking and body.has_method(\"apply_attack_damage\"):
+		body.apply_attack_damage()
+		
+		# 3. CRUCIAL: Desabilitar as colisões IMEDIATAMENTE após aplicar o dano
+		# Isso impede que a colisão de dano persista e cause múltiplos hits em um frame
+		hitbox_left.set_deferred(\"disabled\", true)
+		hitbox_right.set_deferred(\"disabled\", true)
+
+
+func take_damage(amount: int):
+	if not is_dead: health -= amount
+
+func die():
+	if is_dead: return
+	is_dead = true
+	velocity = Vector2.ZERO
+	set_physics_process(false)
+	# Garante que o game over é chamado
+	get_tree().change_scene_to_file(SCENE_GAME_OVER)
+
+func _on_animated_sprite_2d_animation_finished() -> void:
+	if anim.animation == \"attackt\":
+		# 1. DESATIVA O ESTADO DE ATAQUE
+		is_attacking = false
+		# 2. GARANTE que as colisões de ataque estejam desabilitadas (redundância de segurança)
+		hitbox_left.set_deferred(\"disabled\", true)
+		hitbox_right.set_deferred(\"disabled\", true)
+		
+	animations(Input.get_axis(\"left\", \"right\"))
+
+func animations(direction) -> void:
+	if is_dashing: anim.play(\"dash\")
+	elif is_attacking: anim.play(\"attackt\")
+	elif is_on_floor():
+		if direction != 0: anim.play(\"walk\")
+		else: anim.play(\"idle\")
+	else: anim.play(\"jump\")
+"
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_u3f3p"]
+radius = 5.0
+height = 16.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rfe5m"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1728, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qly61"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1792, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qsoyl"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1856, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6nm46"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1920, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dchgp"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1984, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kdgjc"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(2048, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q0i8f"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(2112, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_merdl"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x08pd"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5qcl2"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1w6s4"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yb7tu"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0i614"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oprnr"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8rie4"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dp3pk"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cgp7q"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1n8aq"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_28s6d"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(384, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cicqb"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(640, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hj0ki"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(704, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fruft"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(768, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slxql"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(832, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_evlff"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(896, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7db53"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(960, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_plaij"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1024, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ib8tg"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1088, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rcwxb"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1152, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_d2i2q"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1216, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mdqif"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1280, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_egchw"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1344, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ykqge"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1408, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sn2x3"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1472, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y10x8"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1536, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1sc42"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1600, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0t50q"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(1664, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b0kkn"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e4p34"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i623q"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ef06p"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tjdhl"]
+atlas = ExtResource("2_e4p34")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_merdl"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rfe5m")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qly61")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qsoyl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6nm46")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dchgp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kdgjc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q0i8f")
+}],
+"loop": false,
+"name": &"attackt",
+"speed": 11.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_merdl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x08pd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5qcl2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1w6s4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yb7tu")
+}],
+"loop": true,
+"name": &"dash",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0i614")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oprnr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8rie4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dp3pk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cgp7q")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1n8aq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_28s6d")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cicqb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hj0ki")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fruft")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_slxql")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_evlff")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7db53")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_plaij")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ib8tg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rcwxb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_d2i2q")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mdqif")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_egchw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ykqge")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sn2x3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y10x8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1sc42")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0t50q")
+}],
+"loop": true,
+"name": &"jump",
+"speed": 18.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b0kkn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e4p34")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i623q")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ef06p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tjdhl")
+}],
+"loop": true,
+"name": &"walk",
+"speed": 5.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_dp3pk"]
+size = Vector2(11, 29)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_e4p34"]
+size = Vector2(11, 29)
+
+[node name="Player" type="CharacterBody2D" groups=["player"]]
+script = SubResource("GDScript_b0kkn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+z_index = 1
+position = Vector2(1, -9)
+rotation = 1.5708
+shape = SubResource("CapsuleShape2D_u3f3p")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+light_mask = 7
+visibility_layer = 7
+position = Vector2(2, -12)
+scale = Vector2(0.63151, 0.59357)
+sprite_frames = SubResource("SpriteFrames_merdl")
+animation = &"attackt"
+autoplay = "idle"
+offset = Vector2(-1, -18)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(2, -33)
+zoom = Vector2(0.7, 0.7)
+limit_left = -9999991
+limit_smoothed = true
+position_smoothing_enabled = true
+rotation_smoothing_enabled = true
+
+[node name="Hitbox" type="Area2D" parent="."]
+position = Vector2(2, 19)
+
+[node name="Collision1" type="CollisionShape2D" parent="Hitbox"]
+position = Vector2(-10, -38)
+shape = SubResource("RectangleShape2D_dp3pk")
+
+[node name="Collision2" type="CollisionShape2D" parent="Hitbox"]
+position = Vector2(8.5, -37.5)
+shape = SubResource("RectangleShape2D_e4p34")
+
+[node name="DashTimer" type="Timer" parent="."]
+wait_time = 0.2
+one_shot = true
+
+[node name="DashCooldownTimer" type="Timer" parent="."]
+one_shot = true
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="health_bar" parent="CanvasLayer" instance=ExtResource("2_b0kkn")]
+offset_left = 26.0
+offset_top = 8.0
+offset_right = 132.94
+offset_bottom = 13.0
+scale = Vector2(0.67, 1.88)
+
+[node name="GoopBar(1)" type="Sprite2D" parent="CanvasLayer"]
+z_index = -1
+position = Vector2(53, 48)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("3_e4p34")
+
+[connection signal="animation_finished" from="AnimatedSprite2D" to="." method="_on_animated_sprite_2d_animation_finished"]
+[connection signal="body_entered" from="Hitbox" to="." method="_on_hitbox_body_entered"]
+[connection signal="timeout" from="DashTimer" to="." method="_on_dash_timer_timeout"]

@@ -1,0 +1,38 @@
+[gd_scene load_steps=2 format=3 uid="uid://d06l1af8kelqt"]
+
+[ext_resource type="Script" uid="uid://bpw2n722kpciv" path="res://scripts/pause_menu.gd" id="1_ur6gg"]
+
+[node name="pause_menu" type="CanvasLayer"]
+process_mode = 3
+script = ExtResource("1_ur6gg")
+
+[node name="bg_overlay" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.176471)
+
+[node name="resume_btn" type="Button" parent="."]
+offset_left = 96.0
+offset_top = 51.0
+offset_right = 192.0
+offset_bottom = 83.0
+size_flags_horizontal = 4
+size_flags_vertical = 4
+text = "RESUME
+"
+
+[node name="quit_btn2" type="Button" parent="."]
+offset_left = 96.0
+offset_top = 88.0
+offset_right = 193.0
+offset_bottom = 120.0
+size_flags_horizontal = 4
+size_flags_vertical = 4
+text = "QUIT GAME
+"
+
+[connection signal="pressed" from="resume_btn" to="." method="_on_resume_btn_pressed"]
+[connection signal="pressed" from="quit_btn2" to="." method="_on_quit_btn_2_pressed"]

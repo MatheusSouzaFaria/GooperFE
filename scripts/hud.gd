@@ -1,0 +1,2 @@
+# hud.gd
+extends CanvasLayer

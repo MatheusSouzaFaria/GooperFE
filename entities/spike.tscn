@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3 uid="uid://dgnmmhip6ycef"]
+
+[ext_resource type="Script" uid="uid://c5h4dqxrj1sn3" path="res://scripts/spike.gd" id="1_nv1dx"]
+[ext_resource type="Texture2D" uid="uid://cxvb1jxaxub4l" path="res://sprites/spike.png" id="2_ngqp5"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rlux0"]
+atlas = ExtResource("2_ngqp5")
+region = Rect2(0, 0, 1024, 1024)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_wokim"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rlux0")
+}],
+"loop": true,
+"name": &"spike",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_nv1dx"]
+radius = 8.0
+
+[node name="spike" type="Area2D"]
+script = ExtResource("1_nv1dx")
+
+[node name="anim" type="AnimatedSprite2D" parent="."]
+position = Vector2(25, 29)
+scale = Vector2(0.0272216, 0.0293031)
+sprite_frames = SubResource("SpriteFrames_wokim")
+animation = &"spike"
+frame_progress = 0.964785
+
+[node name="collision" type="CollisionShape2D" parent="."]
+light_mask = 7
+visibility_layer = 7
+z_index = 1
+position = Vector2(25, 29)
+shape = SubResource("CircleShape2D_nv1dx")

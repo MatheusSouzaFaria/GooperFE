@@ -1,0 +1,93 @@
+[gd_scene load_steps=9 format=3 uid="uid://copah5c571nki"]
+
+[ext_resource type="Texture2D" uid="uid://bmj7u3ex4fo8a" path="res://sprites/parallax/Floresta camada 1.png" id="1_wo0rx"]
+[ext_resource type="Texture2D" uid="uid://yrvwd81ses53" path="res://sprites/parallax/Floresta camada 2.png" id="2_vi64j"]
+[ext_resource type="Texture2D" uid="uid://5xwddixl3mh6" path="res://sprites/parallax/Floresta camada 3.png" id="3_nvdkf"]
+[ext_resource type="Texture2D" uid="uid://cmeqai1wtbnv3" path="res://sprites/parallax/Floresta camada 4.png" id="4_8um7j"]
+[ext_resource type="Texture2D" uid="uid://bvoutt1wq1375" path="res://sprites/parallax/Floresta camada 5.png" id="5_f2cuv"]
+[ext_resource type="Texture2D" uid="uid://8b66vboow4d4" path="res://sprites/parallax/Floresta camada 6.png" id="6_j5ptd"]
+[ext_resource type="Texture2D" uid="uid://00v6exltcphr" path="res://sprites/parallax/Floresta camada 7.png" id="7_d6x2v"]
+[ext_resource type="Texture2D" uid="uid://dyvhx5ly71ccs" path="res://sprites/parallax/Floresta camada 8.png" id="8_poupl"]
+
+[node name="ParallaxBackground" type="Node2D"]
+
+[node name="ParallaxLayer8" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.8, 0)
+repeat_size = Vector2(750, 128)
+repeat_times = 3
+
+[node name="FlorestaCamada8" type="Sprite2D" parent="ParallaxLayer8"]
+position = Vector2(5833, -8824)
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("8_poupl")
+centered = false
+
+[node name="ParallaxLayer7" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.7, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada7" type="Sprite2D" parent="ParallaxLayer7"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("7_d6x2v")
+centered = false
+
+[node name="ParallaxLayer6" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.6, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada6" type="Sprite2D" parent="ParallaxLayer6"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("6_j5ptd")
+centered = false
+
+[node name="ParallaxLayer5" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.5, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada5" type="Sprite2D" parent="ParallaxLayer5"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("5_f2cuv")
+centered = false
+
+[node name="ParallaxLayer4" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.4, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada4" type="Sprite2D" parent="ParallaxLayer4"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("4_8um7j")
+centered = false
+
+[node name="ParallaxLayer3" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.3, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada3" type="Sprite2D" parent="ParallaxLayer3"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("3_nvdkf")
+centered = false
+
+[node name="ParallaxLayer2" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.2, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada2" type="Sprite2D" parent="ParallaxLayer2"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("2_vi64j")
+centered = false
+
+[node name="ParallaxLayer" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.1, 0)
+repeat_size = Vector2(750, 0)
+repeat_times = 3
+
+[node name="FlorestaCamada1" type="Sprite2D" parent="ParallaxLayer"]
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("1_wo0rx")
+centered = false
